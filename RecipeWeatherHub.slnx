@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RecipeWeatherHub.Web/RecipeWeatherHub.Web.csproj" />
+  <Project Path="RecipeWeatherHub.Web.Tests/RecipeWeatherHub.Web.Tests.csproj" />
+</Solution>

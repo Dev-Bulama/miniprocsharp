@@ -1,0 +1,2 @@
+@{ ViewData["Title"] = "Weather"; }
+<div class="container py-5"><h1 class="fw-bold">Weather search</h1><div class="card panel-card"><div class="card-body"><form id="weatherForm" class="input-group"><input id="cityQuery" class="form-control" minlength="2" required placeholder="Enter a city"/><select id="unitSelect" class="form-select unit-select"><option value="metric">°C</option><option value="imperial">°F</option></select><button class="btn btn-primary">Search</button></form><div id="weatherResult" class="pt-4"></div></div></div></div>
