@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using RecipeWeatherHub.Web.Data;
 using RecipeWeatherHub.Web.Interfaces;
 using RecipeWeatherHub.Web.Repositories;
@@ -9,11 +10,14 @@ using RecipeWeatherHub.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var renderPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(renderPort)) builder.WebHost.UseUrls($"http://+:{renderPort}");
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddResponseCompression();
 builder.Services.AddMemoryCache();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(BuildConnectionString(builder.Configuration)));
 builder.Services.AddHttpClient<IRecipeService, RecipeService>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["RecipeApiBaseUrl"] ?? "https://www.themealdb.com/api/json/v1/1/");
@@ -70,5 +74,24 @@ app.UseAuthorization();
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 app.MapHealthChecks("/health");
 app.Run();
+
+static string BuildConnectionString(IConfiguration configuration)
+{
+    // Render (and Heroku-style hosts) inject a postgres:// URL rather than a keyword connection string.
+    var databaseUrl = configuration["DATABASE_URL"];
+    if (string.IsNullOrWhiteSpace(databaseUrl)) return configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
+
+    var uri = new Uri(databaseUrl);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    return new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = uri.AbsolutePath.TrimStart('/'),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = SslMode.Require
+    }.ConnectionString;
+}
 
 public partial class Program;
